@@ -134,6 +134,7 @@ export default function PerfilJugadorPage() {
   const obtenerColorTipo = (tipo: string) => {
     switch (tipo) {
       case 'Local': return 'bg-white text-gray-700 border border-gray-300';
+      case 'Online': return 'bg-teal-600 text-white'; // <-- Nueva línea
       case 'Challenge': return 'bg-[#5B493B] text-white';
       case 'Cup': return 'bg-blue-600 text-white';
       case 'Regional': return 'bg-purple-700 text-white';

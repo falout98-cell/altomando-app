@@ -38,7 +38,6 @@ export default function Home() {
     }
   }, [])
 
-
   const cargarTorneos = async () => {
     setCargando(true)
     const { data, error } = await supabase
@@ -71,7 +70,8 @@ export default function Home() {
 
   const guardarTorneo = async (e: React.FormEvent) => {
     e.preventDefault()
-    const lugarFinal = nuevoLugar.trim() || 'Cartagena'
+    const lugarPorDefecto = nuevoTipo === 'Online' ? 'Limitless' : 'Cartagena'
+    const lugarFinal = nuevoLugar.trim() || lugarPorDefecto
     const fechaFinal = nuevaFecha || null 
     const nombreGenerado = `${nuevoTipo} ${lugarFinal}`
 
@@ -96,7 +96,7 @@ export default function Home() {
   // --- LÓGICA DE FECHAS Y SEPARACIÓN DE TORNEOS ---
   const hoy = new Date();
   const offset = hoy.getTimezoneOffset()
-  const fechaHoyStr = new Date(hoy.getTime() - (offset*60*1000)).toISOString().split('T')[0]
+  const fechaHoyStr = new Date(hoy.getTime() - (offset * 60 * 1000)).toISOString().split('T')[0]
 
   const proximosTorneos = torneos
     .filter(t => (t.fecha || "") >= fechaHoyStr)
@@ -105,7 +105,6 @@ export default function Home() {
   const torneosPasados = torneos
     .filter(t => (t.fecha || "") < fechaHoyStr)
     .sort((a, b) => new Date(b.fecha).getTime() - new Date(a.fecha).getTime())
-
 
   // --- LÓGICA DEL CALENDARIO ---
   const diasEnMes = new Date(anioActual, mesActual + 1, 0).getDate()
@@ -125,6 +124,7 @@ export default function Home() {
 
   const obtenerColorPuntito = (tipo: string) => {
     switch (tipo) {
+      case 'Online': return 'bg-teal-500'
       case 'Challenge': return 'bg-[#5B493B]'
       case 'Cup': return 'bg-blue-500'
       case 'Regional': return 'bg-purple-500'
@@ -247,7 +247,9 @@ export default function Home() {
                 <div key={t.id} className="bg-gray-50 p-3 rounded-xl border border-gray-200 shadow-sm flex justify-between items-center">
                   <div>
                     <h5 className="font-bold text-gray-800 text-sm">{t.nombre}</h5>
-                    <span className="text-[10px] font-black text-gray-500 uppercase">📍 {t.lugar}</span>
+                    <span className="text-[10px] font-black text-gray-500 uppercase">
+                      {t.tipo === 'Online' ? '💻' : '📍'} {t.lugar}
+                    </span>
                   </div>
                   <span className={`text-[10px] px-2 py-1 rounded-full font-bold uppercase tracking-wider text-white ${obtenerColorPuntito(t.tipo)}`}>
                     {t.tipo}
@@ -317,13 +319,22 @@ export default function Home() {
                 <input type="date" value={nuevaFecha} onChange={e => setNuevaFecha(e.target.value)} className="w-full text-xs font-bold text-gray-800 bg-gray-50 p-2.5 rounded-lg border border-gray-300 outline-none focus:border-[#5B493B] cursor-pointer" />
               </div>
               <div>
-                <label className="block text-xs font-bold text-gray-500 uppercase mb-1">Lugar</label>
-                <input type="text" value={nuevoLugar} onChange={e => setNuevoLugar(e.target.value)} placeholder="Ej. Cartagena" className="w-full text-xs font-bold text-gray-800 bg-gray-50 p-2.5 rounded-lg border border-gray-300 outline-none focus:border-[#5B493B]" />
+                <label className="block text-xs font-bold text-gray-500 uppercase mb-1">
+                  {nuevoTipo === 'Online' ? 'Plataforma / Nombre' : 'Lugar'}
+                </label>
+                <input
+                  type="text"
+                  value={nuevoLugar}
+                  onChange={e => setNuevoLugar(e.target.value)}
+                  placeholder={nuevoTipo === 'Online' ? 'Ej. Limitless, PTCGL...' : 'Ej. Cartagena'}
+                  className="w-full text-xs font-bold text-gray-800 bg-gray-50 p-2.5 rounded-lg border border-gray-300 outline-none focus:border-[#5B493B]"
+                />
               </div>
               <div>
                 <label className="block text-xs font-bold text-gray-500 uppercase mb-1">Tipo de Torneo</label>
                 <select value={nuevoTipo} onChange={e => setNuevoTipo(e.target.value)} className="w-full text-xs font-bold text-gray-800 bg-gray-50 p-2.5 rounded-lg border border-gray-300 outline-none focus:border-[#5B493B] cursor-pointer">
                   <option value="Local">Local</option>
+                  <option value="Online">Online</option>
                   <option value="Challenge">Challenge</option>
                   <option value="Cup">Cup</option>
                   <option value="Regional">Regional</option>
