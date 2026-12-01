@@ -165,6 +165,7 @@ const obtenerEstadoRonda = (resultado: string) => {
 
 export default function TorneoCard({ torneo }: { torneo: any }) {
   const [abierto, setAbierto] = useState(false)
+  const [mostrarTodos, setMostrarTodos] = useState(false)
   const [usuarioEmail, setUsuarioEmail] = useState<string | null>(null) 
   const [jugadores, setJugadores] = useState<any[]>([])
   const [asistencias, setAsistencias] = useState<Record<string, string>>({})
@@ -280,7 +281,7 @@ export default function TorneoCard({ torneo }: { torneo: any }) {
   const obtenerColorTipo = (tipo: string) => {
     switch (tipo) {
       case 'Local': return 'bg-white text-gray-700 border border-gray-300';
-      case 'Online': return 'bg-teal-600 text-white'; // <-- Nueva línea
+      case 'Online': return 'bg-teal-600 text-white';
       case 'Challenge': return 'bg-[#5B493B] text-white';
       case 'Cup': return 'bg-blue-600 text-white';
       case 'Regional': return 'bg-purple-700 text-white';
@@ -295,6 +296,11 @@ export default function TorneoCard({ torneo }: { torneo: any }) {
     return `https://play.pokemonshowdown.com/sprites/gen5/${formatted}.png`;
   }
 
+  const esMismoUsuario = (emailJugador?: string) => {
+    if (!usuarioEmail || !emailJugador) return false;
+    return usuarioEmail.trim().toLowerCase() === emailJugador.trim().toLowerCase();
+  }
+
   const totalVoy = Object.values(asistencias).filter(e => e === 'Voy').length;
   const totalNoVoy = Object.values(asistencias).filter(e => e === 'No voy').length;
   const totalDuda = Object.values(asistencias).filter(e => e === 'Duda').length;
@@ -302,7 +308,23 @@ export default function TorneoCard({ torneo }: { torneo: any }) {
   const totalJugadores = jugadores.length > 0 ? jugadores.length : 11;
   const totalPendientes = Math.max(0, totalJugadores - totalRespondidos);
   
-  const esAdminGlobal = usuarioEmail === ADMIN_EMAIL;
+  const esAdminGlobal = usuarioEmail?.trim().toLowerCase() === ADMIN_EMAIL.toLowerCase();
+
+  // Filtramos para mostrar solo al usuario conectado y a quienes hayan marcado "Voy"
+  // y ordenamos para que la tarjeta del usuario conectado aparezca siempre la primera
+  const jugadoresVisibles = jugadores
+    .filter((jugador) => {
+      if (mostrarTodos) return true;
+      const esYo = esMismoUsuario(jugador.email);
+      const vaAlTorneo = asistencias[jugador.id] === 'Voy';
+      return esYo || vaAlTorneo;
+    })
+    .sort((a, b) => {
+      const aEsYo = esMismoUsuario(a.email) ? 1 : 0;
+      const bEsYo = esMismoUsuario(b.email) ? 1 : 0;
+      if (aEsYo !== bEsYo) return bEsYo - aEsYo;
+      return a.nombre.localeCompare(b.nombre);
+    });
 
   return (
     <div className="bg-white p-5 rounded-2xl border-[3px] border-[#5B493B] shadow-sm mb-4 relative overflow-hidden">
@@ -317,7 +339,7 @@ export default function TorneoCard({ torneo }: { torneo: any }) {
           </div>
           <div className="flex gap-4 text-gray-500 text-sm font-medium mt-1">
             <p>📅 {torneo.fecha}</p>
-            <p>📍 {torneo.lugar}</p>
+            <p>{torneo.tipo === 'Online' ? '💻' : '📍'} {torneo.lugar}</p>
           </div>
           <div className="flex flex-wrap gap-2 mt-3 text-xs font-bold">
             <span className="bg-green-100 text-green-700 px-2 py-0.5 rounded-md border border-green-300">✅ {totalVoy} van</span>
@@ -334,160 +356,174 @@ export default function TorneoCard({ torneo }: { torneo: any }) {
 
       {abierto && (
         <div className="mt-5 pt-4 border-t border-gray-200 space-y-4 relative z-10">
-          <h4 className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-3">Convocatoria y Resultados</h4>
-          {jugadores.map((jugador) => {
-            const estadoActual = asistencias[jugador.id]
-            const mazoJugador = mazos[jugador.id] || {}
-            const rondasJugador = rondas[jugador.id] || []
-            
-            // --- NUEVO: CÁLCULO DE W/L/T DEL TORNEO ---
-            let matchW = 0, matchL = 0, matchT = 0;
-            rondasJugador.forEach(r => {
-              const estado = obtenerEstadoRonda(r.resultado || "");
-              if (estado === 'victoria') matchW++;
-              else if (estado === 'derrota') matchL++;
-              else if (estado === 'empate') matchT++;
-            });
-            const tieneRondas = matchW > 0 || matchL > 0 || matchT > 0;
-            // ------------------------------------------
+          <div className="flex items-center justify-between mb-3">
+            <h4 className="text-xs font-bold text-gray-400 uppercase tracking-wider">Convocatoria y Resultados</h4>
+            {esAdminGlobal && jugadores.length > 0 && (
+              <button
+                onClick={() => setMostrarTodos(!mostrarTodos)}
+                className="text-[11px] font-bold text-[#5B493B] bg-[#F9F1DC] hover:bg-[#BBAE9D]/30 px-2.5 py-1 rounded-full border border-[#BBAE9D] transition cursor-pointer"
+              >
+                {mostrarTodos ? 'Vista limpia' : `Ver todos (${jugadores.length})`}
+              </button>
+            )}
+          </div>
 
-            const esSuPerfil = usuarioEmail && usuarioEmail === jugador.email
-            const puedeEditar = esAdminGlobal || esSuPerfil
+          {jugadoresVisibles.length === 0 ? (
+            <p className="text-xs text-gray-400 italic text-center py-3">
+              Aún no hay jugadores apuntados a este torneo.
+            </p>
+          ) : (
+            jugadoresVisibles.map((jugador) => {
+              const estadoActual = asistencias[jugador.id]
+              const mazoJugador = mazos[jugador.id] || {}
+              const rondasJugador = rondas[jugador.id] || []
+              
+              let matchW = 0, matchL = 0, matchT = 0;
+              rondasJugador.forEach(r => {
+                const estado = obtenerEstadoRonda(r.resultado || "");
+                if (estado === 'victoria') matchW++;
+                else if (estado === 'derrota') matchL++;
+                else if (estado === 'empate') matchT++;
+              });
+              const tieneRondas = matchW > 0 || matchL > 0 || matchT > 0;
 
-            return (
-              <div key={jugador.id} className={`flex flex-col py-3 px-4 rounded-xl border shadow-sm gap-3 transition-colors ${puedeEditar ? 'bg-orange-50/30 border-orange-200' : 'bg-gray-50 border-gray-200'}`}>
-                
-                <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+              const esSuPerfil = esMismoUsuario(jugador.email)
+              const puedeEditar = esAdminGlobal || esSuPerfil
+
+              return (
+                <div key={jugador.id} className={`flex flex-col py-3 px-4 rounded-xl border shadow-sm gap-3 transition-colors ${esSuPerfil ? 'bg-orange-50/40 border-orange-300' : 'bg-gray-50 border-gray-200'}`}>
                   
-                  {/* Aquí está modificada la presentación del nombre para incluir la chapita W/L/T */}
-                  <Link 
-                    href={`/equipo/${jugador.id}`} 
-                    className={`font-bold text-sm min-w-[130px] hover:underline transition-colors cursor-pointer flex flex-wrap items-center gap-1.5 ${puedeEditar ? 'text-[#5B493B]' : 'text-gray-800 hover:text-[#5B493B]'}`}
-                    title={`Ver perfil de ${jugador.nombre}`}
-                  >
-                    <span>{jugador.nombre}</span>
-                    {puedeEditar && <span className="text-[10px] bg-orange-100 text-[#5B493B] px-1.5 py-0.5 rounded uppercase tracking-wider">Tú</span>}
-                    {estadoActual === 'Voy' && tieneRondas && (
-                      <span className="text-[9px] font-black tracking-widest px-1.5 py-0.5 rounded bg-gray-100 text-gray-600 border border-gray-300 shadow-sm whitespace-nowrap">
-                        {matchW}W-{matchL}L-{matchT}T
-                      </span>
-                    )}
-                  </Link>
-                  
-                  <div className="flex flex-wrap items-center gap-3">
+                  <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
                     
-                    {puedeEditar ? (
-                      <div className="flex gap-1.5 shrink-0">
-                        <button onClick={() => cambiarEstado(jugador.id, 'Voy')} className={`cursor-pointer px-2.5 py-1 rounded-full text-xs font-bold border-2 transition ${estadoActual === 'Voy' ? 'bg-green-600 text-white border-green-700 shadow-sm' : 'bg-gray-100 text-gray-600 border-gray-300 hover:bg-green-100 hover:border-green-400'}`}>Voy</button>
-                        <button onClick={() => cambiarEstado(jugador.id, 'No voy')} className={`cursor-pointer px-2.5 py-1 rounded-full text-xs font-bold border-2 transition ${estadoActual === 'No voy' ? 'bg-red-600 text-white border-red-700 shadow-sm' : 'bg-gray-100 text-gray-600 border-gray-300 hover:bg-red-100 hover:border-red-400'}`}>No voy</button>
-                        <button onClick={() => cambiarEstado(jugador.id, 'Duda')} className={`cursor-pointer px-2.5 py-1 rounded-full text-xs font-bold border-2 transition ${estadoActual === 'Duda' ? 'bg-orange-500 text-white border-orange-600 shadow-sm' : 'bg-gray-100 text-gray-600 border-gray-300 hover:bg-orange-100 hover:border-orange-400'}`}>Duda</button>
-                      </div>
-                    ) : (
-                      <div className="flex gap-1.5 shrink-0 cursor-not-allowed opacity-90">
-                        {estadoActual === 'Voy' && <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-green-100 text-green-700 border border-green-300 shadow-sm">Voy</span>}
-                        {estadoActual === 'No voy' && <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-red-100 text-red-700 border border-red-300 shadow-sm">No voy</span>}
-                        {estadoActual === 'Duda' && <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-orange-100 text-orange-700 border border-orange-300 shadow-sm">Duda</span>}
-                        {!estadoActual && <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-gray-100 text-gray-500 border border-gray-300 shadow-sm">Pendiente</span>}
-                      </div>
-                    )}
-
-                    <div className="flex items-center gap-2 w-full xl:w-auto h-10">
-                      {[1, 2].map((slot) => {
-                        const mazoActual = mazoJugador[slot] || '';
-                        const sprite = obtenerSpriteUrl(mazoActual);
-                        
-                        return puedeEditar ? (
-                          <div key={slot} className="w-28 h-full">
-                            <PokemonMazoInput value={mazoActual} onChange={(val: string) => guardarMazo(jugador.id, slot, val)} placeholder={`Mazo ${slot}`} />
-                          </div>
-                        ) : (
-                          <div key={slot} className="w-10 h-10 bg-white rounded-md border border-gray-200 shadow-sm flex items-center justify-center p-1 cursor-not-allowed">
-                             {sprite ? <img src={sprite} alt="Mazo" className="w-full h-full object-contain" onError={(e) => { e.currentTarget.style.display = 'none'; }} /> : <span className="text-[10px] text-gray-300 font-bold">?</span>}
-                          </div>
-                        )
-                      })}
-                    </div>
-                  </div>
-                </div>
-
-                {estadoActual === 'Voy' && (
-                  <div className="mt-2 pt-3 border-t border-gray-200/80">
-                    <div className="flex items-center justify-between mb-2">
-                      <span className="text-xs font-bold text-gray-500 uppercase">Rondas Suizo (Bo3)</span>
-                      {puedeEditar && (
-                        <button onClick={() => añadirRonda(jugador.id)} className="cursor-pointer text-xs font-bold text-[#5B493B] bg-orange-50 px-3 py-1 rounded-full hover:bg-orange-100 transition border border-orange-200">
-                          + Añadir ronda
-                        </button>
+                    <Link 
+                      href={`/equipo/${jugador.id}`} 
+                      className={`font-bold text-sm min-w-[130px] hover:underline transition-colors cursor-pointer flex flex-wrap items-center gap-1.5 ${esSuPerfil ? 'text-[#5B493B]' : 'text-gray-800 hover:text-[#5B493B]'}`}
+                      title={`Ver perfil de ${jugador.nombre}`}
+                    >
+                      <span>{jugador.nombre}</span>
+                      {esSuPerfil && <span className="text-[10px] bg-orange-100 text-[#5B493B] px-1.5 py-0.5 rounded uppercase tracking-wider">Tú</span>}
+                      {estadoActual === 'Voy' && tieneRondas && (
+                        <span className="text-[9px] font-black tracking-widest px-1.5 py-0.5 rounded bg-gray-100 text-gray-600 border border-gray-300 shadow-sm whitespace-nowrap">
+                          {matchW}W-{matchL}L-{matchT}T
+                        </span>
                       )}
-                    </div>
+                    </Link>
                     
-                    {rondasJugador.length > 0 ? (
-                      <div className="space-y-2">
-                        {rondasJugador.map((ronda) => {
-                          const oponentes = (ronda.oponente || '/').split('/')
-                          const op1 = oponentes[0] || ''
-                          const op2 = oponentes[1] || ''
-                          const spriteOp1 = obtenerSpriteUrl(op1)
-                          const spriteOp2 = obtenerSpriteUrl(op2)
-                          const resultadosBo3 = (ronda.resultado || "").split('')
+                    <div className="flex flex-wrap items-center gap-3">
+                      
+                      {puedeEditar ? (
+                        <div className="flex gap-1.5 shrink-0">
+                          <button onClick={() => cambiarEstado(jugador.id, 'Voy')} className={`cursor-pointer px-2.5 py-1 rounded-full text-xs font-bold border-2 transition ${estadoActual === 'Voy' ? 'bg-green-600 text-white border-green-700 shadow-sm' : 'bg-gray-100 text-gray-600 border-gray-300 hover:bg-green-100 hover:border-green-400'}`}>Voy</button>
+                          <button onClick={() => cambiarEstado(jugador.id, 'No voy')} className={`cursor-pointer px-2.5 py-1 rounded-full text-xs font-bold border-2 transition ${estadoActual === 'No voy' ? 'bg-red-600 text-white border-red-700 shadow-sm' : 'bg-gray-100 text-gray-600 border-gray-300 hover:bg-red-100 hover:border-red-400'}`}>No voy</button>
+                          <button onClick={() => cambiarEstado(jugador.id, 'Duda')} className={`cursor-pointer px-2.5 py-1 rounded-full text-xs font-bold border-2 transition ${estadoActual === 'Duda' ? 'bg-orange-500 text-white border-orange-600 shadow-sm' : 'bg-gray-100 text-gray-600 border-gray-300 hover:bg-orange-100 hover:border-orange-400'}`}>Duda</button>
+                        </div>
+                      ) : (
+                        <div className="flex gap-1.5 shrink-0 cursor-not-allowed opacity-90">
+                          {estadoActual === 'Voy' && <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-green-100 text-green-700 border border-green-300 shadow-sm">Voy</span>}
+                          {estadoActual === 'No voy' && <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-red-100 text-red-700 border border-red-300 shadow-sm">No voy</span>}
+                          {estadoActual === 'Duda' && <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-orange-100 text-orange-700 border border-orange-300 shadow-sm">Duda</span>}
+                          {!estadoActual && <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-gray-100 text-gray-500 border border-gray-300 shadow-sm">Pendiente</span>}
+                        </div>
+                      )}
 
-                          const estadoRonda = obtenerEstadoRonda(ronda.resultado || "");
-                          let claseFondoRonda = puedeEditar ? 'bg-white border-gray-200' : 'bg-gray-50/50 border-gray-100';
+                      <div className="flex items-center gap-2 w-full xl:w-auto h-10">
+                        {[1, 2].map((slot) => {
+                          const mazoActual = mazoJugador[slot] || '';
+                          const sprite = obtenerSpriteUrl(mazoActual);
                           
-                          if (estadoRonda === 'victoria') claseFondoRonda = 'bg-green-50 border-green-400 shadow-sm';
-                          else if (estadoRonda === 'derrota') claseFondoRonda = 'bg-red-50 border-red-400 shadow-sm';
-                          else if (estadoRonda === 'empate') claseFondoRonda = 'bg-orange-50 border-orange-400 shadow-sm';
-
-                          return (
-                            <div key={ronda.id} className={`flex flex-wrap sm:flex-nowrap items-center justify-between p-2 rounded-lg border gap-3 transition-colors ${claseFondoRonda}`}>
-                              <span className={`text-xs font-black w-6 text-center shrink-0 ${estadoRonda !== 'pendiente' ? 'text-gray-700' : 'text-gray-400'}`}>
-                                R{ronda.numero_ronda}
-                              </span>
-                              
-                              <div className="flex items-center gap-2 flex-1 h-8">
-                                {puedeEditar ? (
-                                  <>
-                                    <div className="w-24 h-full"><PokemonMazoInput value={op1} onChange={(val: string) => actualizarRonda(ronda.id, jugador.id, 'oponente', `${val}/${op2}`)} placeholder="Rival 1" size="small" /></div>
-                                    <div className="w-24 h-full"><PokemonMazoInput value={op2} onChange={(val: string) => actualizarRonda(ronda.id, jugador.id, 'oponente', `${op1}/${val}`)} placeholder="Rival 2" size="small" /></div>
-                                  </>
-                                ) : (
-                                  <div className="flex gap-1">
-                                    {[spriteOp1, spriteOp2].map((opSprite, i) => (
-                                      <div key={i} className={`w-8 h-8 border rounded-md flex items-center justify-center p-0.5 shadow-sm opacity-90 ${estadoRonda !== 'pendiente' ? 'bg-white/50 border-gray-300' : 'bg-white border-gray-200'}`}>
-                                        {opSprite ? <img src={opSprite} alt="Oponente" className="w-full h-full object-contain" onError={(e: any) => { e.currentTarget.style.display = 'none'; }} /> : <span className="text-[10px] text-gray-300 font-bold">-</span>}
-                                      </div>
-                                    ))}
-                                  </div>
-                                )}
-                              </div>
-
-                              {puedeEditar ? (
-                                <Bo3Selector resultado={ronda.resultado} onChange={(nuevoResult: string) => actualizarRonda(ronda.id, jugador.id, 'resultado', nuevoResult)} />
-                              ) : (
-                                <div className="flex gap-1 shrink-0 opacity-90">
-                                  {resultadosBo3.map((res: string, i: number) => {
-                                    let color = 'bg-gray-100 text-gray-400 border-gray-200'
-                                    if (res === 'W') color = 'bg-green-100 text-green-700 border-green-400'
-                                    if (res === 'L') color = 'bg-red-100 text-red-700 border-red-400'
-                                    if (res === 'T') color = 'bg-orange-100 text-orange-700 border-orange-400'
-                                    return <div key={i} className={`text-[10px] font-black w-6 h-6 flex items-center justify-center rounded border shadow-sm ${color}`}>{res}</div>
-                                  })}
-                                </div>
-                              )}
-
-                              {puedeEditar && <button onClick={() => eliminarRonda(ronda.id, jugador.id)} className="text-gray-300 hover:text-red-500 transition px-1 shrink-0 cursor-pointer">✕</button>}
+                          return puedeEditar ? (
+                            <div key={slot} className="w-28 h-full">
+                              <PokemonMazoInput value={mazoActual} onChange={(val: string) => guardarMazo(jugador.id, slot, val)} placeholder={`Mazo ${slot}`} />
+                            </div>
+                          ) : (
+                            <div key={slot} className="w-10 h-10 bg-white rounded-md border border-gray-200 shadow-sm flex items-center justify-center p-1 cursor-not-allowed">
+                               {sprite ? <img src={sprite} alt="Mazo" className="w-full h-full object-contain" onError={(e) => { e.currentTarget.style.display = 'none'; }} /> : <span className="text-[10px] text-gray-300 font-bold">?</span>}
                             </div>
                           )
                         })}
                       </div>
-                    ) : (
-                      <p className="text-xs text-gray-400 italic text-center py-2">No hay rondas registradas aún.</p>
-                    )}
+                    </div>
                   </div>
-                )}
-              </div>
-            )
-          })}
+
+                  {estadoActual === 'Voy' && (
+                    <div className="mt-2 pt-3 border-t border-gray-200/80">
+                      <div className="flex items-center justify-between mb-2">
+                        <span className="text-xs font-bold text-gray-500 uppercase">Rondas Suizo (Bo3)</span>
+                        {puedeEditar && (
+                          <button onClick={() => añadirRonda(jugador.id)} className="cursor-pointer text-xs font-bold text-[#5B493B] bg-orange-50 px-3 py-1 rounded-full hover:bg-orange-100 transition border border-orange-200">
+                            + Añadir ronda
+                          </button>
+                        )}
+                      </div>
+                      
+                      {rondasJugador.length > 0 ? (
+                        <div className="space-y-2">
+                          {rondasJugador.map((ronda) => {
+                            const oponentes = (ronda.oponente || '/').split('/')
+                            const op1 = oponentes[0] || ''
+                            const op2 = oponentes[1] || ''
+                            const spriteOp1 = obtenerSpriteUrl(op1)
+                            const spriteOp2 = obtenerSpriteUrl(op2)
+                            const resultadosBo3 = (ronda.resultado || "").split('')
+
+                            const estadoRonda = obtenerEstadoRonda(ronda.resultado || "");
+                            let claseFondoRonda = puedeEditar ? 'bg-white border-gray-200' : 'bg-gray-50/50 border-gray-100';
+                            
+                            if (estadoRonda === 'victoria') claseFondoRonda = 'bg-green-50 border-green-400 shadow-sm';
+                            else if (estadoRonda === 'derrota') claseFondoRonda = 'bg-red-50 border-red-400 shadow-sm';
+                            else if (estadoRonda === 'empate') claseFondoRonda = 'bg-orange-50 border-orange-400 shadow-sm';
+
+                            return (
+                              <div key={ronda.id} className={`flex flex-wrap sm:flex-nowrap items-center justify-between p-2 rounded-lg border gap-3 transition-colors ${claseFondoRonda}`}>
+                                <span className={`text-xs font-black w-6 text-center shrink-0 ${estadoRonda !== 'pendiente' ? 'text-gray-700' : 'text-gray-400'}`}>
+                                  R{ronda.numero_ronda}
+                                </span>
+                                
+                                <div className="flex items-center gap-2 flex-1 h-8">
+                                  {puedeEditar ? (
+                                    <>
+                                      <div className="w-24 h-full"><PokemonMazoInput value={op1} onChange={(val: string) => actualizarRonda(ronda.id, jugador.id, 'oponente', `${val}/${op2}`)} placeholder="Rival 1" size="small" /></div>
+                                      <div className="w-24 h-full"><PokemonMazoInput value={op2} onChange={(val: string) => actualizarRonda(ronda.id, jugador.id, 'oponente', `${op1}/${val}`)} placeholder="Rival 2" size="small" /></div>
+                                    </>
+                                  ) : (
+                                    <div className="flex gap-1">
+                                      {[spriteOp1, spriteOp2].map((opSprite, i) => (
+                                        <div key={i} className={`w-8 h-8 border rounded-md flex items-center justify-center p-0.5 shadow-sm opacity-90 ${estadoRonda !== 'pendiente' ? 'bg-white/50 border-gray-300' : 'bg-white border-gray-200'}`}>
+                                          {opSprite ? <img src={opSprite} alt="Oponente" className="w-full h-full object-contain" onError={(e: any) => { e.currentTarget.style.display = 'none'; }} /> : <span className="text-[10px] text-gray-300 font-bold">-</span>}
+                                        </div>
+                                      ))}
+                                    </div>
+                                  )}
+                                </div>
+
+                                {puedeEditar ? (
+                                  <Bo3Selector resultado={ronda.resultado} onChange={(nuevoResult: string) => actualizarRonda(ronda.id, jugador.id, 'resultado', nuevoResult)} />
+                                ) : (
+                                  <div className="flex gap-1 shrink-0 opacity-90">
+                                    {resultadosBo3.map((res: string, i: number) => {
+                                      let color = 'bg-gray-100 text-gray-400 border-gray-200'
+                                      if (res === 'W') color = 'bg-green-100 text-green-700 border-green-400'
+                                      if (res === 'L') color = 'bg-red-100 text-red-700 border-red-400'
+                                      if (res === 'T') color = 'bg-orange-100 text-orange-700 border-orange-400'
+                                      return <div key={i} className={`text-[10px] font-black w-6 h-6 flex items-center justify-center rounded border shadow-sm ${color}`}>{res}</div>
+                                    })}
+                                  </div>
+                                )}
+
+                                {puedeEditar && <button onClick={() => eliminarRonda(ronda.id, jugador.id)} className="text-gray-300 hover:text-red-500 transition px-1 shrink-0 cursor-pointer">✕</button>}
+                              </div>
+                            )
+                          })}
+                        </div>
+                      ) : (
+                        <p className="text-xs text-gray-400 italic text-center py-2">No hay rondas registradas aún.</p>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )
+            })
+          )}
         </div>
       )}
     </div>
