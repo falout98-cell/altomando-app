@@ -75,10 +75,10 @@ export default function CuartelPage() {
       supabase.from('asistencias').select('torneo_id, jugador_id, estado')
     ])
 
-    // 1. Podio Ace Reward (Top 5)
+    // 1. Podio Ace Reward (Top 5 por CP Oficiales de la web)
     if (dataAce) {
       const ordenados = [...dataAce]
-        .sort((a, b) => b.total - a.total || a.nombre.localeCompare(b.nombre))
+        .sort((a, b) => (b.cp_oficiales || 0) - (a.cp_oficiales || 0) || b.total - a.total || a.nombre.localeCompare(b.nombre))
         .slice(0, 5)
       setTopAceReward(ordenados)
     }
@@ -303,14 +303,14 @@ export default function CuartelPage() {
         </div>
       ) : (
         <>
-          {/* 2. PODIO ACE REWARD (TOP 3 + 4º Y 5º) */}
+          {/* 2. PODIO ACE REWARD (TOP 3 + 4º Y 5º POR CP OFICIALES) */}
           <div className="bg-white rounded-2xl border-[2px] border-[#BBAE9D] shadow-sm p-5 sm:p-6">
             <div className="flex items-center justify-between mb-5 border-b border-gray-100 pb-3">
               <div>
                 <h2 className="text-lg font-black text-[#5B493B] uppercase tracking-wider flex items-center gap-2">
                   <span>⭐</span> Podio Ace Reward
                 </h2>
-                <p className="text-[11px] font-bold text-gray-400 uppercase">Top 5 Championship Points</p>
+                <p className="text-[11px] font-bold text-gray-400 uppercase">Top 5 CP Oficiales</p>
               </div>
               <Link
                 href="/ace-reward"
@@ -334,7 +334,7 @@ export default function CuartelPage() {
                           {segundo.nombre}
                         </span>
                         <span className="text-[10px] sm:text-xs font-black bg-gray-100 text-gray-600 px-2 py-0.5 rounded-full border border-gray-300 mb-2">
-                          {segundo.total} CP
+                          {segundo.cp_oficiales ?? 0} CP
                         </span>
                         <div className="w-full h-20 sm:h-24 bg-gradient-to-t from-gray-200 to-gray-100 border-2 border-gray-300 rounded-t-xl flex flex-col items-center justify-center shadow-inner">
                           <span className="text-lg sm:text-2xl font-black text-gray-500">2º</span>
@@ -352,7 +352,7 @@ export default function CuartelPage() {
                           {primero.nombre}
                         </span>
                         <span className="text-[10px] sm:text-xs font-black bg-amber-100 text-amber-800 px-2.5 py-0.5 rounded-full border border-amber-300 mb-2 shadow-xs">
-                          {primero.total} CP
+                          {primero.cp_oficiales ?? 0} CP
                         </span>
                         <div className="w-full h-28 sm:h-32 bg-gradient-to-t from-amber-300/80 to-amber-100 border-2 border-amber-400 rounded-t-xl flex flex-col items-center justify-center shadow-sm">
                           <span className="text-2xl sm:text-3xl font-black text-amber-700">1º</span>
@@ -369,7 +369,7 @@ export default function CuartelPage() {
                           {tercero.nombre}
                         </span>
                         <span className="text-[10px] sm:text-xs font-black bg-orange-100 text-orange-800 px-2 py-0.5 rounded-full border border-orange-300 mb-2">
-                          {tercero.total} CP
+                          {tercero.cp_oficiales ?? 0} CP
                         </span>
                         <div className="w-full h-16 sm:h-20 bg-gradient-to-t from-orange-200/80 to-orange-100 border-2 border-orange-300 rounded-t-xl flex flex-col items-center justify-center shadow-inner">
                           <span className="text-lg sm:text-xl font-black text-orange-700">3º</span>
@@ -389,7 +389,7 @@ export default function CuartelPage() {
                           <span className="text-sm font-bold text-gray-700">{jugador.nombre}</span>
                         </div>
                         <span className="text-xs font-black bg-amber-50 text-amber-700 px-2.5 py-0.5 rounded-full border border-amber-200">
-                          {jugador.total} CP
+                          {jugador.cp_oficiales ?? 0} CP
                         </span>
                       </div>
                     ))}
